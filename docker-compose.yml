@@ -1,0 +1,31 @@
+services:
+  otel-lgtm:
+    image: docker.io/grafana/otel-lgtm:latest
+    container_name: otel-lgtm
+    ports:
+      - "3000:3000"
+      - "4317:4317"
+      - "4318:4318"
+    environment:
+      - ENABLE_LOGS_ALL=false
+
+  api:
+    build: .
+    container_name: premiere-rush-api
+    ports:
+      - "8080:8080"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_SERVICE_NAME=premiere-rush-api
+    depends_on:
+      - otel-lgtm
+
+  k6-load-test:
+    image: docker.io/grafana/k6:latest
+    container_name: k6-load-test
+    volumes:
+      - ./load.js:/load.js:Z
+    command: run /load.js
+    depends_on:
+      - api
