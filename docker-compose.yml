@@ -27,3 +27,16 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+
+  k6:
+    image: grafana/k6:1.0.0
+    profiles:
+      - load
+    volumes:
+      - ./load.js:/scripts/load.js:ro
+    command: ["run", "/scripts/load.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+      observability:
+        condition: service_healthy

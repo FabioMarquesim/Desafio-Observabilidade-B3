@@ -25,3 +25,7 @@ htmlcov/
 
 # Documentação
 README.md
+
+# Observabilidade e testes de carga
+observability/
+load.js
