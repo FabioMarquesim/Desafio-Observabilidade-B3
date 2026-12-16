@@ -25,3 +25,5 @@ services:
     image: grafana/otel-lgtm:0.43.0
     ports:
       - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
