@@ -1,0 +1,29 @@
+### 🍿 Cenário 2 — Blockbuster Premiere Rush (Filmes & Streaming)  
+**📖 A História:**
+Uma grande plataforma de streaming está prestes 
+a lançar a continuação de um épico de ficção científica simultaneamente para o mundo todo. 
+Exatamente às 20h00, milhões de usuários famintos por entretenimento apertarão o botão de play no exato mesmo segundo.   
+
+O serviço responsável por verificar as credenciais do usuário, 
+analisar a qualidade da banda de internet do cliente e 
+autorizar a resolução da transmissão (4K, 1080p, 720p) 
+precisa aguentar o "Premiere Rush", ou seja, o pico absurdo de acessos. 
+Se o serviço principal de validação ficar sobrecarregado, 
+ele precisa degradar graciosamente para não derrubar a plataforma inteira, 
+entregando resoluções menores em vez de telas de erro.   
+
+**🎯 Missão Técnica:**  
+Construir o serviço de autorização de streaming que decide a qualidade que o usuário vai receber baseado em fatores simulados, como a carga do servidor ou conexão do cliente.   
+
+`GET /stream/authorize?user_id={user_id}&movie_id={movie_id}`  
+
+**Resposta Esperada:**
+```json
+{  
+  "user_id": "usr_99823",  
+  "movie_id": "mov_dune_part2",  
+  "authorized": true,  
+  "resolution": "4K",  
+  "drm_token": "eyJhbGciOiJIUzI1NiIsInR5c...",  
+  "server_region": "sa-east-1"  
+}
