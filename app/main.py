@@ -1,6 +1,6 @@
 from time import perf_counter
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.services import (
@@ -11,12 +11,66 @@ from app.services import (
 
 from app.telemetry import setup_telemetry
 
+from app.logging_config import setup_logging
+
 
 app = FastAPI(
     title="Mainstage Live Sync",
     description="API de sincronização musical para eventos ao vivo.",
     version="1.0.0",
 )
+
+logger = setup_logging()
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    if request.url.path in {
+        "/health",
+        "/metrics",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/favicon.ico",
+    }:
+        return await call_next(request)
+
+    start = perf_counter()
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = round((perf_counter() - start) * 1000, 2)
+
+        logger.error(
+            "Unhandled request error",
+            extra={
+                "method": request.method,
+                "route": request.url.path,
+                "status_code": 500,
+                "duration_ms": duration_ms,
+            },
+        )
+        raise
+
+    duration_ms = round((perf_counter() - start) * 1000, 2)
+
+    log_data = {
+        "method": request.method,
+        "route": request.url.path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+    }
+
+    if response.status_code >= 500:
+        logger.error("Request failed", extra=log_data)
+    elif response.status_code >= 400:
+        logger.warning("Invalid request", extra=log_data)
+    else:
+        logger.info("Request completed", extra=log_data)
+
+    return response
+
 
 setup_telemetry(app)
 
