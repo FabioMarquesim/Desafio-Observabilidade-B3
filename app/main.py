@@ -9,12 +9,16 @@ from app.services import (
     get_track_bpm,
 )
 
+from app.telemetry import setup_telemetry
+
 
 app = FastAPI(
     title="Mainstage Live Sync",
     description="API de sincronização musical para eventos ao vivo.",
     version="1.0.0",
 )
+
+setup_telemetry(app)
 
 
 class HealthResponse(BaseModel):

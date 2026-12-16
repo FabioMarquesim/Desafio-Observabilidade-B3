@@ -8,6 +8,8 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       MUSIC_SERVICE_MODE: ${MUSIC_SERVICE_MODE:-normal}
+      OTEL_SERVICE_NAME: mainstage-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability:4318
     healthcheck:
       test:
         - CMD
@@ -18,3 +20,8 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  observability:
+    image: grafana/otel-lgtm:0.43.0
+    ports:
+      - "127.0.0.1:3000:3000"

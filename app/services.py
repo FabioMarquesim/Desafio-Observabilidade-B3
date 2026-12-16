@@ -1,6 +1,11 @@
 import asyncio
 import os
 
+from opentelemetry import trace
+
+
+tracer = trace.get_tracer(__name__)
+
 
 TRACKS = {
     ("foo fighters", "everlong"): 158,
@@ -16,25 +21,47 @@ class MusicServiceError(Exception):
 
 
 async def get_track_bpm(artist: str, title: str) -> int:
-    mode = os.getenv("MUSIC_SERVICE_MODE", "normal")
+    with tracer.start_as_current_span(
+        "music_service.get_track_bpm"
+    ) as span:
+        mode = os.getenv("MUSIC_SERVICE_MODE", "normal")
 
-    if mode == "failure":
-        raise MusicServiceError("Music service unavailable")
+        span.set_attribute("music.service.mode", mode)
 
-    delay = 0.5 if mode == "slow" else 0.012
+        if mode == "failure":
+            raise MusicServiceError("Music service unavailable")
 
-    await asyncio.sleep(delay)
+        delay = 0.5 if mode == "slow" else 0.012
 
-    track = (artist.strip().lower(), title.strip().lower())
+        await asyncio.sleep(delay)
 
-    return TRACKS.get(track, 120)
+        track = (artist.strip().lower(), title.strip().lower())
+
+        bpm = TRACKS.get(track, 120)
+
+        span.set_attribute("music.bpm", bpm)
+        span.set_attribute("music.track_found", track in TRACKS)
+
+        return bpm
 
 
 def get_stage_settings(bpm: int) -> tuple[str, str]:
-    if bpm >= 140:
-        return "High", "strobes_and_lasers"
+    with tracer.start_as_current_span(
+        "music_service.get_stage_settings"
+    ) as span:
+        if bpm >= 140:
+            energy = "High"
+            preset = "strobes_and_lasers"
 
-    if bpm >= 100:
-        return "Medium", "color_pulses"
+        elif bpm >= 100:
+            energy = "Medium"
+            preset = "color_pulses"
 
-    return "Low", "ambient_lights"
+        else:
+            energy = "Low"
+            preset = "ambient_lights"
+
+        span.set_attribute("music.energy_level", energy)
+        span.set_attribute("music.visual_preset", preset)
+
+        return energy, preset
