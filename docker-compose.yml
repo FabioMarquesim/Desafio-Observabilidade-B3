@@ -27,6 +27,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./observability/mainstage.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/mainstage.yaml:ro
+      - ./dashboard.json:/etc/mainstage/dashboard.json:ro
 
   k6:
     image: grafana/k6:1.0.0
