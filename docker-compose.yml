@@ -18,6 +18,12 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
       - OTEL_SERVICE_NAME=premiere-rush-api
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/metrics', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     depends_on:
       - otel-lgtm
 
@@ -28,4 +34,5 @@ services:
       - ./load.js:/load.js:Z
     command: run /load.js
     depends_on:
-      - api
+      api:
+        condition: service_healthy

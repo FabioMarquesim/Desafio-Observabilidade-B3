@@ -3,16 +3,19 @@ import logging
 import random
 import time
 import uuid
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, Response
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 
 from opentelemetry import trace, metrics
+from opentelemetry.trace import Status, StatusCode
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
@@ -31,12 +34,27 @@ tracer = trace.get_tracer(__name__)
 
 # 3. Configuração de Métricas OTLP (Prometheus via OTel Collector)
 metric_reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=5000)
-meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
+meter_provider = MeterProvider(
+    resource=resource,
+    metric_readers=[metric_reader],
+    views=[
+        View(
+            instrument_name="api_http_request_duration_seconds",
+            aggregation=ExplicitBucketHistogramAggregation(
+                boundaries=[0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10]
+            ),
+        )
+    ],
+)
 metrics.set_meter_provider(meter_provider)
 meter = metrics.get_meter(__name__)
 
 otel_req_counter = meter.create_counter("api_http_requests_total", description="Total de requisições HTTP")
-otel_req_duration = meter.create_histogram("api_http_request_duration_seconds", description="Duração das requisições HTTP")
+otel_req_duration = meter.create_histogram(
+    "api_http_request_duration_seconds",
+    unit="s",
+    description="Duração das requisições HTTP",
+)
 
 # 4. Configuração de Logs Estruturados em JSON com trace_id (Console + Loki)
 logger_provider = LoggerProvider(resource=resource)
@@ -82,7 +100,15 @@ PROM_REQUEST_LATENCY = Histogram(
     ["method", "endpoint"]
 )
 
-app = FastAPI(title="Blockbuster Premiere Rush API")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    meter_provider.shutdown()
+    logger_provider.shutdown()
+    trace_provider.shutdown()
+
+
+app = FastAPI(title="Blockbuster Premiere Rush API", lifespan=lifespan)
 FastAPIInstrumentor.instrument_app(app)
 
 @app.middleware("http")
@@ -90,15 +116,15 @@ async def observability_middleware(request: Request, call_next):
     if request.url.path == "/metrics":
         return await call_next(request)
 
-    start_time = time.time()
+    start_time = time.perf_counter()
+    status_code = 500
     try:
         response = await call_next(request)
         status_code = response.status_code
-    except Exception as exc:
-        status_code = 500
-        raise exc
+    except Exception:
+        raise
     finally:
-        duration = time.time() - start_time
+        duration = time.perf_counter() - start_time
         labels = {
             "method": request.method,
             "endpoint": request.url.path,
@@ -129,11 +155,13 @@ def authorize_stream(user_id: str = "usr_99823", movie_id: str = "mov_dune_part2
         # Simula 10% de falha na API externa (Resiliência: HTTP 503 sem crash)
         if random.random() < 0.10:
             logger.error(f"Falha ao consultar serviço externo de DRM para user_id={user_id}")
-            span.set_attribute("error", True)
-            raise HTTPException(
+            error = HTTPException(
                 status_code=503,
                 detail="Serviço de validação temporariamente indisponível."
             )
+            span.record_exception(error)
+            span.set_status(Status(StatusCode.ERROR, description=error.detail))
+            raise error
 
         # Degradação graciosa conforme carga/latência
         if simulated_latency < 0.15:
