@@ -21,3 +21,6 @@ htmlcov/
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# Metadados de arquivos transferidos do Windows para o WSL
+*:Zone.Identifier
