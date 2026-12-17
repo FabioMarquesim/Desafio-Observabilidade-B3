@@ -6,12 +6,20 @@ import os
 import random
 from flask import Flask, jsonify, request
 import logging
-
+# Importação das bibliotecas de Trace e Span 
 from opentelemetry import trace
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+#importação das bibliotecas de Metricas para Captura do Padrão RED 
+import time
+from opentelemetry import metrics
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import ConsoleMetricExporter, PeriodicExportingMetricReader
+
+
+
 
 app = Flask(__name__)
 
@@ -23,11 +31,30 @@ trace.set_tracer_provider(provider)
 FlaskInstrumentor().instrument_app(app) #Instrumentado o Flask com FlaskInstrumentor().instrument_app(app) para gerar spans automáticos das requisições HTTP
 tracer = trace.get_tracer(__name__)
 
+###########################################
+# Estabelecimento de Funções para as métricas
+metric_reader = PeriodicExportingMetricReader(ConsoleMetricExporter())
+meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
+metrics.set_meter_provider(meter_provider)
+
+meter = metrics.get_meter(__name__)
+
+# R (Rate) e E (Error): contador de requisições (com atributos de status e resultado)
+red_requests_counter = meter.create_counter(
+    name="stream_auth_requests_total",
+    description="Total de requisicoes de autorizacao (Rate e Errors via atributos)",
+    unit="1",
+)
+
+# D (Duração): histograma de duração da requisição em segundos
+red_duration_histogram = meter.create_histogram(
+    name="stream_auth_duration_seconds",
+    description="Duracao das requisicoes de autorizacao em segundos",
+    unit="s",
+)
 
 
-
-
-
+################################################################
 
 
 #Abaixo vamos estabelecer o logging formatado em JSON
@@ -66,7 +93,7 @@ logging.basicConfig(
     handlers=[stream_handler, file_handler],
 )
 logger = logging.getLogger(__name__)
-
+########################################################################3
 
 
 # Chave simulada apenas para gerar um token no formato JWT-like em testes locais
@@ -183,9 +210,23 @@ def decide_resolution(max_plan: str, bandwidth_mbps: float, load: float) -> str:
     return RESOLUTION_ORDER[chosen_idx]
 
 
+def _record_red_metrics(start_time: float, status_code: str, outcome: str, resolution: str | None = None) -> None: # Métricas RED
+    duration = time.perf_counter() - start_time # Métricas RED
+    attrs = { # Métricas RED
+        "method": "GET", # Métricas RED
+        "route": "/stream/authorize", # Métricas RED
+        "status_code": status_code, #  Métricas RED
+        "outcome": outcome, #  Métricas RED
+    } #  Métricas RED
+    if resolution is not None: #  Métricas RED
+        attrs["resolution"] = resolution #  Métricas RED
+    red_requests_counter.add(1, attrs) #  Métricas RED
+    red_duration_histogram.record(duration, attrs) #  Métricas RED
+
 @app.get("/stream/authorize")
 def authorize_stream():
     with tracer.start_as_current_span("authorize_stream") as span:
+        start_time = time.perf_counter() # Métricas RED
         user_id = (request.args.get("user_id") or "").strip()
         movie_id = (request.args.get("movie_id") or "").strip()
         span.set_attribute("stream.user_id", user_id or "missing")
@@ -196,6 +237,7 @@ def authorize_stream():
             logger.warning(
                 "Parametros obrigatorios ausentes",extra={"user_id": user_id or None, "movie_id": movie_id or None},
             )
+            _record_red_metrics(start_time, status_code="400", outcome="missing_params") # Métricas RED
             return jsonify({
                 "user_id": user_id or None,
                 "movie_id": movie_id or None,
@@ -208,6 +250,7 @@ def authorize_stream():
         is_valid, _, user = validate_user_and_movie(user_id, movie_id)
         if not is_valid:
             logger.warning("Usuario ou filme invalido", extra={"user_id": user_id, "movie_id": movie_id},)
+            _record_red_metrics(start_time, status_code="403", outcome="invalid_entity") # Métricas RED
             return jsonify({
                 "user_id": user_id,
                 "movie_id": movie_id,
@@ -237,6 +280,7 @@ def authorize_stream():
         #Condicional adicionada para tratar usuários válidos com filmes válidos que não são duna2
         if is_valid and (movie_id != 'mov_dune_part2'):
             logger.info("Acesso negado por regra de filme",extra={"user_id": user_id, "movie_id": movie_id},)
+            _record_red_metrics(start_time, status_code="200", outcome="denied_movie_rule") # Métricas RED
             return jsonify({
                 "user_id": user_id,
                 "movie_id": movie_id,
@@ -246,6 +290,7 @@ def authorize_stream():
                 "server_region": SERVER_REGION,
             }), 200
         logger.info("Stream autorizado",extra={"user_id": user_id, "movie_id": movie_id, "resolution": resolution},)
+        _record_red_metrics(start_time, status_code="200", outcome="authorized", resolution=resolution) # Metricas RED
         return jsonify({
             "user_id": user_id,
             "movie_id": movie_id,
