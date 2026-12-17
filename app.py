@@ -26,7 +26,7 @@ MOVIES = {
     "mov_dune_part2": {"title": "Dune: Part Two", "available": True},
     "mov_interstellar": {"title": "Interstellar", "available": True},
     "mov_matrix": {"title": "Matrix", "available": True},
-    "mov_mov_dune_part1": {"title": "Dune: Part One", "available": True}
+    "mov_dune_part1": {"title": "Dune: Part One", "available": True}
 
 
 

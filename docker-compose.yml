@@ -1,0 +1,28 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: stream_auth_api
+    environment:
+      - SERVER_REGION=sa-east-1
+      - DRM_SECRET=dev-secret-key
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/stream/authorize?user_id=usr_99823&movie_id=mov_dune_part2').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  k6:
+    image: grafana/k6:latest
+    container_name: stream_auth_k6
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ./load.js:/scripts/load.js:ro
+    environment:
+      - TARGET_URL=http://api:5000
+    command: ["run", "/scripts/load.js"]
