@@ -15,7 +15,7 @@ SERVER_REGION = os.getenv("SERVER_REGION", "sa-east-1")
 USERS = {
     "usr_99823": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 50.0},
     "usr_10001": {"active": True, "max_plan": "1080p", "default_bandwidth_mbps": 20.0},
-    "usr_77890": {"active": False, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
+    "usr_77890": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
     "usr_45012": {"active": True, "max_plan": "1080p", "default_bandwidth_mbps": 60.0},
     "usr_77777": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
     "usr_02112": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
@@ -128,6 +128,7 @@ def authorize_stream():
     user_id = (request.args.get("user_id") or "").strip()
     movie_id = (request.args.get("movie_id") or "").strip()
 
+
     if not user_id or not movie_id:
         return jsonify({
             "user_id": user_id or None,
@@ -149,10 +150,22 @@ def authorize_stream():
             "server_region": SERVER_REGION,
         }), 403
 
+
     load = get_server_load()
     bandwidth_mbps = get_client_bandwidth_mbps()
     resolution = decide_resolution(user["max_plan"], bandwidth_mbps, load)
     drm_token = generate_drm_token(user_id, movie_id, resolution)
+
+    #Condicional adicionada para tratar usuários válidos com filmes válidos que não são duna2
+    if is_valid and (movie_id != 'mov_dune_part2'):
+        return jsonify({
+            "user_id": user_id,
+            "movie_id": movie_id,
+            "authorized": False,
+            "resolution": None,#
+            "drm_token": None,
+            "server_region": SERVER_REGION,
+        }), 200
 
     return jsonify({
         "user_id": user_id,

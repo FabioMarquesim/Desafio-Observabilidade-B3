@@ -60,8 +60,8 @@ export default function () {
 
   // Adição de uma condicional para escolher entre os usuários do Duna 2 e outros filmes, com viés de 90% para o Duna2:
   if (Math.random() < 0.9) {
-    userId = pickRandom(users_nondune);
-    movieId = pickRandom(othermovies);
+    userId = pickRandom(users);
+    movieId = pickRandom(movies);
   }
   else {
     userId = pickRandom(users_nondune);
@@ -96,8 +96,11 @@ export default function () {
       default:
         console.log(`Outro erro: status ${res.status}`);
         break;
+    } 
+  } else if(res.status === 200 && Math.random() < 0.05){
+    //Condicional pega apenas 5% das requisições bem sucedidas, pois atualmente 80% de todas as requests são registradas
+      console.log(`200 OK | user=${userId} | movie=${movieId} | body=${res.body}`);
     }
-  }
 
   sleep(0.1); // Pausa de 100ms entre as requisições de cada utilizador
 }
