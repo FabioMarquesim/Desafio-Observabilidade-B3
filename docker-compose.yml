@@ -15,14 +15,23 @@ services:
       timeout: 3s
       retries: 5
 
-  k6:
+  k6-load-test:
     image: grafana/k6:latest
-    container_name: stream_auth_k6
-    depends_on:
-      api:
-        condition: service_healthy
     volumes:
-      - ./load.js:/scripts/load.js:ro
-    environment:
-      - TARGET_URL=http://api:5000
-    command: ["run", "/scripts/load.js"]
+      - ./load.js:/load.js
+    command: run /load.js
+    depends_on:
+      - api # Garante que a API inicie antes de receber o tráfego
+
+
+#  k6:
+#    image: grafana/k6:latest
+#    container_name: stream_auth_k6
+#    depends_on:
+#      api:
+#        condition: service_healthy
+#    volumes:
+#      - ./load.js:/scripts/load.js:ro
+#    environment:
+#     - TARGET_URL=http://api:5000
+#    command: ["run", "/scripts/load.js"]
