@@ -1,0 +1,114 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: premiere-rush-api
+    folder: Blockbuster Premiere Rush
+    interval: 1m
+    rules:
+      - uid: premiere-rush-high-error-rate
+        title: API error rate above 5%
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
+              expr: 100 * (sum(rate(api_http_errors_total[5m])) or vector(0)) / clamp_min((sum(rate(api_http_requests_total[5m])) or vector(0)), 0.001)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: API 5xx error rate is above 5%
+          description: More than 5% of requests returned HTTP 5xx over the last five minutes.
+        labels:
+          severity: warning
+          service: premiere-rush-api
+      - uid: premiere-rush-high-p95-latency
+        title: API p95 latency above 500 ms
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
+              expr: histogram_quantile(0.95, sum by (le) (rate(api_http_request_duration_seconds_bucket[5m])))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+              range: false
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.5
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - A
+                  reducer:
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: threshold
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: API p95 latency is above 500 ms
+          description: The 95th percentile of request latency exceeded 500 ms for one minute.
+        labels:
+          severity: warning
+          service: premiere-rush-api
