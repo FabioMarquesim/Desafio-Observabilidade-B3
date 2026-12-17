@@ -1,0 +1,10 @@
+apiVersion: 1
+
+providers:
+  - name: "Premiere Rush"
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 10
+    options:
+      path: /otel-lgtm/dashboards/premiere-rush
+      foldersFromFilesStructure: false

@@ -1,166 +1,219 @@
-# 🏆 Desafio Técnico - Observabilidade B3
+# Blockbuster Premiere Rush — Observabilidade
 
-Um desafio prático desenvolvido para avaliar os fundamentos de Observabilidade e Engenharia de Confiabilidade aplicados a um serviço de backend simulado. 
+Projeto demonstrativo de uma API de autorização de streaming instrumentada com métricas, logs e traces. A aplicação simula latência e falhas em uma validação externa para demonstrar degradação de qualidade e observabilidade durante um teste de carga.
 
-> *"Um sistema às cegas é um incidente esperando para acontecer. Sua missão é trazer a luz."*
+## O que o projeto demonstra
 
----
+- API HTTP construída com Python e FastAPI.
+- Métricas RED, contador dedicado de respostas HTTP 5xx e requisições em andamento, expostos em `/metrics` e exportados via OpenTelemetry Protocol (OTLP).
+- Logs estruturados enviados ao console e exportados via OTLP, com dados de correlação de trace e span.
+- Traces distribuídos exportados via OTLP para Tempo.
+- Stack de observabilidade Grafana LGTM: Grafana, Loki, Grafana Tempo, Prometheus e OpenTelemetry Collector.
+- Teste de carga com k6: 50 usuários virtuais por 5 minutos.
+- Dashboard Grafana provisionado automaticamente, organizado pelas quatro Golden Signals.
+- Alertas Grafana para taxa de erros 5xx e latência p95 elevadas.
 
-## 🎯 Objetivo do Desafio
-Construir um serviço HTTP com um endpoint integrado a uma API pública (ou utilizando dados simulados). O foco principal do desafio é **instrumentar essa aplicação** para gerar telemetria útil (Logs, Métricas e Traces) de forma automatizada em um ambiente local.
+O serviço é uma simulação para demonstração; o token DRM retornado não é uma credencial real e não deve ser usado para autorização de produção.
 
----
+## Pré-requisitos
 
-## 🔍 O Que Será Avaliado
-A sua entrega será avaliada com base nos seguintes pesos:
-* **Instrumentação (Métricas/Logs/Traces):** 40%.
-* **Criação de Dashboards:** 25%.
-* **Funcionamento da API e Resiliência:** 20%.
-* **Documentação e Infraestrutura como Código (Docker):** 15%.
+É necessário ter **Podman com Podman Compose** ou **Docker com Docker Compose** instalado e em execução.
 
----
+No macOS, o Podman precisa de uma máquina virtual ativa. Inicie-a antes de subir o projeto:
 
-## ⏱️ Prazo de Entrega
-O candidato terá **5 dias corridos** a partir do recebimento deste desafio para enviar a solução.
-
----
-
-## 🏗️ Requisitos de Infraestrutura e Stack
-Para padronizar a avaliação, a sua entrega deve rodar localmente com um único comando de orquestração. 
-
-| Componente | Requisito Esperado |
-| :--- | :--- |
-| **Linguagem/Framework** | Python utilizando Flask ou FastAPI. |
-| **Ambiente de Execução** | Docker Compose ou Docker Swarm. |
-| **Stack de Observabilidade** | OpenTelemetry para instrumentação. Utilizar a imagem oficial `grafana/otel-lgtm` que provisiona uma stack completa com OTEL Collector, Prometheus, Loki, Tempo e Grafana. É necessário utilizar também a imagem do `grafana/k6`, que será responsável por gerar o teste de carga na aplicação. |
-
----
-
-## 🧭 Cenários Disponíveis (Escolha APENAS 1)
-
-### 🎧 Cenário 1 — Mainstage Live Sync (Música & Festivais)
-**📖 A História:**
-Em festivais de grande porte, a experiência audiovisual é tudo. A equipe de engenharia de transmissão precisa de uma API ultra-rápida que atue como ponte entre os palcos principais e a internet. O sistema deve capturar instantaneamente os metadados das faixas que estão sendo tocadas nos CDJs e softwares de mixagem dos artistas, processar a "energia" da música e enviar essas informações para sincronizar os painéis de LED, a pirotecnia e atualizar os aplicativos do público em tempo real.
-
-O desafio é que a rede em festivais oscila muito e a integração com bases de dados musicais pode apresentar latência. Se a API falhar ou ficar lenta, os visuais do palco perdem o sincronismo com as batidas, arruinando a experiência do show.
-
-**🎯 Missão Técnica:**
-Construir um endpoint que receba a faixa atual, consulte dados enriquecidos simulando uma API externa de streaming e devolva as instruções de palco.
-
-`GET /live-sync/track?artist={artist}&title={title}`  
-
-**Resposta Esperada:**
-```json
-{  
-  "track": "Everlong",  
-  "artist": "Foo Fighters",  
-  "bpm": 158,  
-  "energy_level": "High",  
-  "visual_preset": "strobes_and_lasers",  
-  "sync_delay_ms": 12  
-}
+```bash
+podman machine start
 ```
 
-##
+Os comandos abaixo devem ser executados no diretório deste projeto, onde está o arquivo `docker-compose.yml`:
 
-### 🍿 Cenário 2 — Blockbuster Premiere Rush (Filmes & Streaming)  
-**📖 A História:**
-Uma grande plataforma de streaming está prestes a lançar a continuação de um épico de ficção científica simultaneamente para o mundo todo. Exatamente às 20h00, milhões de usuários famintos por entretenimento apertarão o botão de play no exato mesmo segundo.   O serviço responsável por verificar as credenciais do usuário, analisar a qualidade da banda de internet do cliente e autorizar a resolução da transmissão (4K, 1080p, 720p) precisa aguentar o "Premiere Rush", ou seja, o pico absurdo de acessos. Se o serviço principal de validação ficar sobrecarregado, ele precisa degradar graciosamente para não derrubar a plataforma inteira, entregando resoluções menores em vez de telas de erro.   
+```bash
+cd Desafio-Observabilidade-B3
+```
 
-**🎯 Missão Técnica:**  
-Construir o serviço de autorização de streaming que decide a qualidade que o usuário vai receber baseado em fatores simulados, como a carga do servidor ou conexão do cliente.   
+## Iniciar o ambiente
 
-`GET /stream/authorize?user_id={user_id}&movie_id={movie_id}`  
+Suba os serviços em segundo plano; o comando também constrói a imagem da API:
 
-**Resposta Esperada:**
-```json
-{  
-  "user_id": "usr_99823",  
-  "movie_id": "mov_dune_part2",  
-  "authorized": true,  
-  "resolution": "4K",  
-  "drm_token": "eyJhbGciOiJIUzI1NiIsInR5c...",  
-  "server_region": "sa-east-1"  
-}
-```  
+**Podman**
 
----
+```bash
+podman compose up --build -d
+```
 
-## 📊 Sistema de Pontuação e Entregáveis (Total: 100 pts)  
-### 📈 1. Observabilidade e Instrumentação (40 pontos)  
-* Expor métricas padrão RED (Rate, Errors, Duration) no formato Prometheus (15 pts).   
-* Estruturar logs em formato JSON (10 pts).   
-* Injetar o trace_id nos logs para garantir a rastreabilidade ponta a ponta (15 pts).   
+**Docker**
 
-### 🖥️ 2. Dashboards e Visualização (25 pontos)  
-* Fornecer um arquivo JSON exportado do Grafana contendo um dashboard previamente configurado (15 pts).  
-* O dashboard deve conter no mínimo 3 painéis: RPS (Requisições por segundo), Taxa de Erros e Latência, utilizando p95 ou média (10 pts).  
+```bash
+docker compose up --build -d
+```
 
-### ⚙️ 3. Funcionamento da API e Resiliência (20 pontos)  
-* O endpoint desenvolvido deve retornar as respostas esperadas no formato JSON (10 pts).  
-* A aplicação não deve sofrer "crash" caso a API externa simulada falhe; ela deve tratar o erro e retornar um HTTP 500 ou 503 (10 pts).  
+O Compose inicia a stack LGTM e a API. O teste k6 aguarda a API ficar saudável, executa por aproximadamente 5 minutos e encerra. Ele considera válidos os status `200` e `503` (falha externa simulada) e falha se houver outro status ou se as verificações não passarem. É esperado que o container `k6-load-test` apareça como finalizado com código `0`, enquanto a API e `otel-lgtm` continuam ativos.
 
-### 📦 4. Documentação e Infraestrutura (15 pontos)  
-* Escrever um Dockerfile otimizado e um arquivo de orquestração (Compose/Swarm) que execute a API e a stack de observabilidade de forma conjunta (10 pts).  
-* Criar um README com instruções claras explicando como rodar o projeto e como acessar o dashboard criado (5 pts).  
+Confira o estado dos containers:
 
----
+```bash
+podman compose ps
+```
 
-## 🛠️ Material de Apoio e Configuração  
-Para ajudar na construção do setup, utilize as referências oficiais abaixo:  
-* **Grafana LGTM Stack:** Documentação Oficial  [https://grafana.com/docs/opentelemetry/docker-lgtm/]
-* **Instrumentação Python:** OpenTelemetry Docs  [https://opentelemetry.io/docs/]
-* **Testes de Carga:** Grafana k6 Docs  [https://hub.docker.com/r/grafana/k6]
+ou:
 
-### Configuração do Gerador de Carga (k6)  
-Para garantir que sua aplicação receba tráfego e popule os dashboards, crie o arquivo `load.js` na raiz do seu projeto:  
-```JavaScript
-import http from 'k6/http';
-import { sleep } from 'k6';
+```bash
+docker compose ps
+```
 
-export const options = {
-  vus: 50, // 50 usuários virtuais simultâneos simulados
-  duration: '5m', // Duração total do teste
-};
+Para acompanhar a execução do teste:
 
-export default function () {
-  // ATENÇÃO: Ajuste a URL abaixo para refletir o cenário que você escolheu
-  http.get('http://api:8080/stream/authorize?user_id=123&movie_id=dune2');
-  sleep(0.1); // Pausa de 100ms entre as requisições de cada usuário
-}
-```  
+```bash
+podman logs -f k6-load-test
+```
 
-No seu arquivo de orquestração `docker-compose.yml`, adicione o bloco abaixo como referência para acionar o teste junto com a sua API:  
-```YAML  
-  k6-load-test:
-    image: grafana/k6:latest
-    volumes:
-      - ./load.js:/load.js
-    command: run /load.js
-    depends_on:
-      - api # Garante que a API inicie antes de receber o tráfego
-```  
+ou:
 
----
+```bash
+docker compose logs -f k6-load-test
+```
 
-## 🚀 Processo de Submissão  
-### Antes de enviar, valide sua entrega com este checklist:  
-* [ ] Repositório público com código-fonte.  
-* [ ] Arquivo de orquestração de containers funcional (subindo API, Prometheus, Grafana, Loki, Tempo e Otel Collector).  
-* [ ] Aplicação instrumentada expondo rota /metrics.  
-* [ ] Arquivo JSON do Dashboard do Grafana na raiz do projeto.  
-* [ ] Documentação (README.md da solução) com instruções claras de execução.
+Saia do acompanhamento com `Ctrl+C`; isso não encerra os serviços.
 
-### Como enviar:
-* Faça um fork deste repositório (não clone diretamente!).  
-* Desenvolva o seu projeto dentro deste fork.  
-* Faça o commit e suba as alterações para o SEU fork.  
-* Pela interface do GitHub, abra um Pull Request para este repositório original.  
+## Endereços dos serviços
 
-### ⚠️ ATENÇÃO:  
-* Mantenha o seu fork público para facilitar a inspeção do código pela equipe e não tente fazer PUSH diretamente para este repositório base.  
+| Serviço | Endereço | Uso |
+|---|---|---|
+| API | http://localhost:8080 | Endpoint de autorização |
+| Métricas da API | http://localhost:8080/metrics | Métricas no formato Prometheus |
+| Grafana | http://localhost:3000 | Dashboards e Explore |
+| OTLP HTTP | `localhost:4318` | Recepção de telemetria |
+| OTLP gRPC | `localhost:4317` | Recepção de telemetria |
 
----
+No ambiente local padrão, o Grafana usa `admin` como usuário e senha inicial. Essas credenciais são apenas para a stack local de demonstração; não as reutilize em ambientes compartilhados ou de produção.
 
-### 🎙️ O Que Esperar da Avaliação?  
-A etapa final do processo seletivo incluirá um bate-papo técnico sobre a sua entrega. Esteja preparado para compartilhar sua tela rodando o projeto, navegar pelos dashboards que você construiu e realizar troubleshooting ao vivo caso simulemos uma falha nos seus containers. Entender como a sua telemetria se comporta sob pressão é tão importante quanto o código da API!
+## API
+
+O endpoint principal é:
+
+```text
+GET /stream/authorize
+```
+
+Exemplo de chamada:
+
+```bash
+curl -i "http://localhost:8080/stream/authorize?user_id=usr_99823&movie_id=mov_dune_part2"
+```
+
+Os parâmetros `user_id` e `movie_id` são opcionais e possuem valores padrão. Uma resposta bem-sucedida (`200`) inclui `authorized`, `resolution`, `drm_token` simulado e `server_region`. A resolução varia entre `4K`, `1080p` e `720p`, de acordo com a latência simulada. Em aproximadamente 10% das chamadas, a API simula uma falha externa e retorna `503`.
+
+O endpoint `/metrics` expõe as métricas locais da aplicação. Não é necessário chamá-lo manualmente para iniciar o teste de carga.
+
+## Verificar métricas, logs e traces no Grafana
+
+Abra http://localhost:3000 e selecione **Explore**. As fontes de dados Prometheus, Loki e Tempo são fornecidas pela stack LGTM.
+
+### Métricas — Prometheus
+
+Selecione **Prometheus** e execute:
+
+```promql
+sum(rate(api_http_requests_total[1m])) by (status_code)
+```
+
+Para consultar a taxa de erros HTTP 5xx:
+
+```promql
+100 * sum(rate(api_http_requests_total{status_code=~"5.."}[1m]))
+/ sum(rate(api_http_requests_total[1m]))
+```
+
+Para consultar a latência p95:
+
+```promql
+histogram_quantile(
+  0.95,
+  sum(rate(api_http_request_duration_seconds_bucket{status_code!~"5.."}[1m])) by (le)
+)
+```
+
+Para consultar a quantidade de erros 5xx nos últimos cinco minutos:
+
+```promql
+sum(increase(api_http_errors_total[5m]))
+```
+
+Para consultar requisições que estão sendo processadas:
+
+```promql
+sum(api_http_requests_in_progress)
+```
+
+Também é possível verificar localmente as métricas Prometheus da API:
+
+```bash
+curl -s "http://localhost:8080/metrics" | grep -E "http_requests_total|http_errors_total|http_requests_in_progress|http_request_duration_seconds"
+```
+
+### Logs — Loki
+
+Selecione **Loki** e consulte os logs do serviço:
+
+```logql
+{service_name="premiere-rush-api"}
+```
+
+Para filtrar as falhas simuladas:
+
+```logql
+{service_name="premiere-rush-api"} |= "Falha"
+```
+
+Os logs da aplicação também podem ser consultados no terminal:
+
+```bash
+podman logs --tail 20 premiere-rush-api
+```
+
+ou:
+
+```bash
+docker logs --tail 20 premiere-rush-api
+```
+
+### Traces — Tempo
+
+Selecione **Tempo**, use a busca de traces e filtre pelo serviço `premiere-rush-api`. Faça uma chamada ao endpoint de autorização para gerar um trace recente. A instrumentação FastAPI registra a requisição HTTP e a aplicação cria o span `validate_user_and_bandwidth` durante a validação simulada.
+
+Os dados podem levar alguns segundos para aparecer após uma chamada. O teste k6 também gera tráfego e telemetria durante sua execução.
+
+## Golden Signals e dashboard
+
+As quatro Golden Signals são um conjunto recomendado pelo Google SRE para monitorar serviços voltados a usuários:
+
+- **Latência:** tempo para atender às requisições. O dashboard mostra p95 de respostas bem-sucedidas e de respostas 5xx separadamente.
+- **Tráfego:** demanda sobre o serviço, representada por requisições por segundo.
+- **Erros:** proporção e contagem de respostas HTTP 5xx.
+- **Saturação:** o quanto o serviço está ocupado. Como esta demonstração não coleta CPU ou memória do container, usa requisições em andamento como indicador de carga da aplicação; não é uma medida direta de utilização de recursos.
+
+O arquivo [`dashboard.json`](./dashboard.json) é provisionado automaticamente pelo Grafana via [`grafana/dashboards.yaml`](./grafana/dashboards.yaml) e contém cartões de resumo, séries temporais e comparativo de latência. Acesse http://localhost:3000, abra **Dashboards** e selecione **Blockbuster Premiere Rush - Observabilidade**. Se os painéis estiverem vazios, gere tráfego e ajuste o intervalo de tempo.
+
+As regras em [`grafana/alerts.yaml`](./grafana/alerts.yaml) disparam quando a taxa de respostas 5xx ultrapassa 5% por um minuto ou quando o p95 de latência ultrapassa 500 ms por um minuto. O erro simulado de aproximadamente 10% pode ativar o primeiro alerta durante o teste. As regras aparecem em **Alerting** no Grafana; notificações externas (por exemplo, e-mail ou Slack) exigem configurar um contact point.
+
+O dashboard e as regras são provisionados a partir de arquivos e não devem ser editados pela interface para mudanças permanentes. Edite os arquivos JSON/YAML no projeto; ao alterar volumes ou regras de provisionamento, recrie o serviço Grafana com `podman compose up -d --force-recreate otel-lgtm` (ou `docker compose up -d --force-recreate otel-lgtm`).
+
+Referência: [Google SRE Book — Monitoring Distributed Systems, The Four Golden Signals](https://sre.google/sre-book/monitoring-distributed-systems/#xref_monitoring_golden-signals).
+
+## Encerrar o ambiente
+
+Para parar e remover os containers e a rede criados pelo Compose:
+
+**Podman**
+
+```bash
+podman compose down
+```
+
+**Docker**
+
+```bash
+docker compose down
+```
+
+Esse comando não remove as imagens baixadas nem apaga arquivos do projeto.
