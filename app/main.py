@@ -5,7 +5,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, Response
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import Counter, Gauge, Histogram, generate_latest, CONTENT_TYPE_LATEST
 
 from opentelemetry import trace, metrics
 from opentelemetry.trace import Status, StatusCode
@@ -55,6 +55,15 @@ otel_req_duration = meter.create_histogram(
     unit="s",
     description="Duração das requisições HTTP",
 )
+otel_error_counter = meter.create_counter(
+    "api_http_errors_total",
+    description="Total de respostas HTTP 5xx",
+)
+otel_requests_in_progress = meter.create_up_down_counter(
+    "api_http_requests_in_progress",
+    unit="{request}",
+    description="Requisições HTTP atualmente em processamento",
+)
 
 # 4. Configuração de Logs Estruturados em JSON com trace_id (Console + Loki)
 logger_provider = LoggerProvider(resource=resource)
@@ -99,6 +108,16 @@ PROM_REQUEST_LATENCY = Histogram(
     "Duração das requisições HTTP em segundos",
     ["method", "endpoint"]
 )
+PROM_HTTP_ERRORS = Counter(
+    "http_errors",
+    "Total de respostas HTTP 5xx",
+    ["method", "endpoint", "status_code"]
+)
+PROM_REQUESTS_IN_PROGRESS = Gauge(
+    "http_requests_in_progress",
+    "Requisições HTTP atualmente em processamento",
+    ["method", "endpoint"]
+)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -118,25 +137,32 @@ async def observability_middleware(request: Request, call_next):
 
     start_time = time.perf_counter()
     status_code = 500
+    request_attributes = {
+        "method": request.method,
+        "endpoint": request.url.path,
+    }
+    PROM_REQUESTS_IN_PROGRESS.labels(**request_attributes).inc()
+    otel_requests_in_progress.add(1, request_attributes)
     try:
         response = await call_next(request)
         status_code = response.status_code
+        return response
     except Exception:
         raise
     finally:
         duration = time.perf_counter() - start_time
-        labels = {
-            "method": request.method,
-            "endpoint": request.url.path,
-            "status_code": str(status_code)
-        }
+        labels = {**request_attributes, "status_code": str(status_code)}
         PROM_REQUEST_COUNT.labels(**labels).inc()
         PROM_REQUEST_LATENCY.labels(method=request.method, endpoint=request.url.path).observe(duration)
 
         otel_req_counter.add(1, labels)
         otel_req_duration.record(duration, labels)
+        if status_code >= 500:
+            PROM_HTTP_ERRORS.labels(**labels).inc()
+            otel_error_counter.add(1, labels)
 
-    return response
+        PROM_REQUESTS_IN_PROGRESS.labels(**request_attributes).dec()
+        otel_requests_in_progress.add(-1, request_attributes)
 
 @app.get("/metrics")
 def get_metrics():

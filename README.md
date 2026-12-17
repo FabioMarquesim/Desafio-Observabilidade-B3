@@ -5,12 +5,13 @@ Projeto demonstrativo de uma API de autorização de streaming instrumentada com
 ## O que o projeto demonstra
 
 - API HTTP construída com Python e FastAPI.
-- Métricas RED (taxa de requisições, erros e duração), expostas em `/metrics` e exportadas via OpenTelemetry Protocol (OTLP).
+- Métricas RED, contador dedicado de respostas HTTP 5xx e requisições em andamento, expostos em `/metrics` e exportados via OpenTelemetry Protocol (OTLP).
 - Logs estruturados enviados ao console e exportados via OTLP, com dados de correlação de trace e span.
 - Traces distribuídos exportados via OTLP para Tempo.
 - Stack de observabilidade Grafana LGTM: Grafana, Loki, Grafana Tempo, Prometheus e OpenTelemetry Collector.
 - Teste de carga com k6: 50 usuários virtuais por 5 minutos.
-- Dashboard Grafana com RPS, taxa de erros e latência p95.
+- Dashboard Grafana provisionado automaticamente, organizado pelas quatro Golden Signals.
+- Alertas Grafana para taxa de erros 5xx e latência p95 elevadas.
 
 O serviço é uma simulação para demonstração; o token DRM retornado não é uma credencial real e não deve ser usado para autorização de produção.
 
@@ -128,14 +129,26 @@ Para consultar a latência p95:
 ```promql
 histogram_quantile(
   0.95,
-  sum(rate(api_http_request_duration_seconds_bucket[1m])) by (le)
+  sum(rate(api_http_request_duration_seconds_bucket{status_code!~"5.."}[1m])) by (le)
 )
+```
+
+Para consultar a quantidade de erros 5xx nos últimos cinco minutos:
+
+```promql
+sum(increase(api_http_errors_total[5m]))
+```
+
+Para consultar requisições que estão sendo processadas:
+
+```promql
+sum(api_http_requests_in_progress)
 ```
 
 Também é possível verificar localmente as métricas Prometheus da API:
 
 ```bash
-curl -s "http://localhost:8080/metrics" | grep -E "http_requests_total|http_request_duration_seconds"
+curl -s "http://localhost:8080/metrics" | grep -E "http_requests_total|http_errors_total|http_requests_in_progress|http_request_duration_seconds"
 ```
 
 ### Logs — Loki
@@ -170,16 +183,22 @@ Selecione **Tempo**, use a busca de traces e filtre pelo serviço `premiere-rush
 
 Os dados podem levar alguns segundos para aparecer após uma chamada. O teste k6 também gera tráfego e telemetria durante sua execução.
 
-## Importar o dashboard
+## Golden Signals e dashboard
 
-O arquivo [`dashboard.json`](./dashboard.json) contém os painéis de RPS, taxa de erros e latência p95. A importação é manual:
+As quatro Golden Signals são um conjunto recomendado pelo Google SRE para monitorar serviços voltados a usuários:
 
-1. Acesse http://localhost:3000 e entre no Grafana.
-2. Abra **Dashboards** e selecione **New > Import**.
-3. Envie o arquivo `dashboard.json` deste projeto.
-4. Se for solicitado um data source, selecione **Prometheus** e conclua em **Import**.
+- **Latência:** tempo para atender às requisições. O dashboard mostra p95 de respostas bem-sucedidas e de respostas 5xx separadamente.
+- **Tráfego:** demanda sobre o serviço, representada por requisições por segundo.
+- **Erros:** proporção e contagem de respostas HTTP 5xx.
+- **Saturação:** o quanto o serviço está ocupado. Como esta demonstração não coleta CPU ou memória do container, usa requisições em andamento como indicador de carga da aplicação; não é uma medida direta de utilização de recursos.
 
-Após importar, encontre o dashboard **Blockbuster Premiere Rush - Observabilidade** em **Dashboards**. Se os painéis estiverem vazios, ajuste o intervalo de tempo para incluir o período em que houve tráfego e confirme que o teste k6 ou chamadas manuais geraram métricas.
+O arquivo [`dashboard.json`](./dashboard.json) é provisionado automaticamente pelo Grafana via [`grafana/dashboards.yaml`](./grafana/dashboards.yaml) e contém cartões de resumo, séries temporais e comparativo de latência. Acesse http://localhost:3000, abra **Dashboards** e selecione **Blockbuster Premiere Rush - Observabilidade**. Se os painéis estiverem vazios, gere tráfego e ajuste o intervalo de tempo.
+
+As regras em [`grafana/alerts.yaml`](./grafana/alerts.yaml) disparam quando a taxa de respostas 5xx ultrapassa 5% por um minuto ou quando o p95 de latência ultrapassa 500 ms por um minuto. O erro simulado de aproximadamente 10% pode ativar o primeiro alerta durante o teste. As regras aparecem em **Alerting** no Grafana; notificações externas (por exemplo, e-mail ou Slack) exigem configurar um contact point.
+
+O dashboard e as regras são provisionados a partir de arquivos e não devem ser editados pela interface para mudanças permanentes. Edite os arquivos JSON/YAML no projeto; ao alterar volumes ou regras de provisionamento, recrie o serviço Grafana com `podman compose up -d --force-recreate otel-lgtm` (ou `docker compose up -d --force-recreate otel-lgtm`).
+
+Referência: [Google SRE Book — Monitoring Distributed Systems, The Four Golden Signals](https://sre.google/sre-book/monitoring-distributed-systems/#xref_monitoring_golden-signals).
 
 ## Encerrar o ambiente
 
