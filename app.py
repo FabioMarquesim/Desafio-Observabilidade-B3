@@ -15,16 +15,25 @@ SERVER_REGION = os.getenv("SERVER_REGION", "sa-east-1")
 USERS = {
     "usr_99823": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 50.0},
     "usr_10001": {"active": True, "max_plan": "1080p", "default_bandwidth_mbps": 20.0},
-    "usr_99999": {"active": False, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
+    "usr_77890": {"active": False, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
+    "usr_45012": {"active": True, "max_plan": "1080p", "default_bandwidth_mbps": 60.0},
+    "usr_77777": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
+    "usr_02112": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
+    "usr_56789": {"active": True, "max_plan": "4K", "default_bandwidth_mbps": 60.0},
 }
 
 MOVIES = {
     "mov_dune_part2": {"title": "Dune: Part Two", "available": True},
     "mov_interstellar": {"title": "Interstellar", "available": True},
+    "mov_matrix": {"title": "Matrix", "available": True},
+    "mov_mov_dune_part1": {"title": "Dune: Part One", "available": True}
+
+
+
 }
 
 # Mantemos em caixa alta para bater exatamente com "4K"
-RESOLUTION_ORDER = ["4K", "1080p", "720p"]
+RESOLUTION_ORDER = ["4K", "1080p", "720p", "480p", "360p"]
 
 
 def _b64url(data: bytes) -> str:
@@ -95,8 +104,10 @@ def decide_resolution(max_plan: str, bandwidth_mbps: float, load: float) -> str:
         allowed_by_bandwidth = "4K"
     elif bandwidth_mbps >= 8.0:
         allowed_by_bandwidth = "1080p"
-    else:
+    elif bandwidth_mbps >= 5.0:
         allowed_by_bandwidth = "720p"
+    else:
+        allowed_by_bandwidth = "480p"
 
     plan_idx = RESOLUTION_ORDER.index(max_plan) if max_plan in RESOLUTION_ORDER else 2
     bw_idx = RESOLUTION_ORDER.index(allowed_by_bandwidth)
