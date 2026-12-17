@@ -1,0 +1,44 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mainstage-api:1.0
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      MUSIC_SERVICE_MODE: ${MUSIC_SERVICE_MODE:-normal}
+      OTEL_SERVICE_NAME: mainstage-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability:4318
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  observability:
+    image: grafana/otel-lgtm:0.43.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observability/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./observability/mainstage.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/mainstage.yaml:ro
+      - ./dashboard.json:/etc/mainstage/dashboard.json:ro
+
+  k6:
+    image: grafana/k6:1.0.0
+    profiles:
+      - load
+    volumes:
+      - ./load.js:/scripts/load.js:ro
+    command: ["run", "/scripts/load.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+      observability:
+        condition: service_healthy

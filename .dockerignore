@@ -1,0 +1,31 @@
+# Ambiente virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Testes
+.pytest_cache/
+tests/
+.coverage
+htmlcov/
+
+# Git
+.git/
+.gitignore
+
+# Editor
+.vscode/
+.idea/
+
+# Variáveis de ambiente
+.env
+
+# Documentação
+README.md
+
+# Observabilidade e testes de carga
+observability/
+load.js
