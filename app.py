@@ -5,8 +5,28 @@ import json
 import os
 import random
 from flask import Flask, jsonify, request
+import logging
+from opentelemetry import trace
+from opentelemetry import metrics
+
+
 
 app = Flask(__name__)
+
+#Abaixo vamos estabelecer o logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("app.log"),
+    ],
+)
+logger = logging.getLogger(__name__)
+
+
+
+
 
 # Chave simulada apenas para gerar um token no formato JWT-like em testes locais
 DRM_SECRET = os.getenv("DRM_SECRET", "dev-secret-key")
@@ -127,9 +147,11 @@ def authorize_stream():
     """Retorna a autorização de streaming no formato exato esperado."""
     user_id = (request.args.get("user_id") or "").strip()
     movie_id = (request.args.get("movie_id") or "").strip()
+    logger.info("Solicitacao de autorizacao recebida user_id=%s movie_id=%s", user_id or None, movie_id or None)
 
 
     if not user_id or not movie_id:
+        logger.warning("Parametros obrigatorios ausentes user_id=%s movie_id=%s", user_id or None, movie_id or None)
         return jsonify({
             "user_id": user_id or None,
             "movie_id": movie_id or None,
@@ -141,6 +163,7 @@ def authorize_stream():
 
     is_valid, _, user = validate_user_and_movie(user_id, movie_id)
     if not is_valid:
+        logger.warning("Usuario ou filme invalido user_id=%s movie_id=%s", user_id, movie_id)
         return jsonify({
             "user_id": user_id,
             "movie_id": movie_id,
@@ -156,8 +179,18 @@ def authorize_stream():
     resolution = decide_resolution(user["max_plan"], bandwidth_mbps, load)
     drm_token = generate_drm_token(user_id, movie_id, resolution)
 
+    logger.info(
+        "Parametros calculados user_id=%s movie_id=%s load=%s bandwidth_mbps=%s resolution=%s",
+        user_id,
+        movie_id,
+        load,
+        bandwidth_mbps,
+        resolution,
+    )
+
     #Condicional adicionada para tratar usuários válidos com filmes válidos que não são duna2
     if is_valid and (movie_id != 'mov_dune_part2'):
+        logger.info("Acesso negado por regra de filme user_id=%s movie_id=%s", user_id, movie_id)
         return jsonify({
             "user_id": user_id,
             "movie_id": movie_id,
@@ -166,7 +199,7 @@ def authorize_stream():
             "drm_token": None,
             "server_region": SERVER_REGION,
         }), 200
-
+    logger.info("Stream autorizado user_id=%s movie_id=%s resolution=%s", user_id, movie_id, resolution)
     return jsonify({
         "user_id": user_id,
         "movie_id": movie_id,
