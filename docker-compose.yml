@@ -16,7 +16,8 @@ services:
       retries: 5
 
   prometheus: #Correção
-    image: prom/prometheus:latest #Correção
+    image: quay.io/prometheus/prometheus:latest
+    #image: prom/prometheus:latest #Correção
     container_name: stream_auth_prometheus #Correção
     volumes: #Correção
       - ./Prometheus.yml:/etc/prometheus/prometheus.yml:ro #Correção
@@ -51,7 +52,7 @@ services:
     depends_on:
       api: #Correção
         condition: service_healthy #Correção
-        
+
 #  k6:
 #    image: grafana/k6:latest
 #    container_name: stream_auth_k6
