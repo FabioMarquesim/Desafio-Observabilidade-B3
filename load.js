@@ -55,8 +55,9 @@ export default function () {
   //const movieId = pickRandom(movies);
   
   //const baseUrl = 'http://localhost:5000'; // Ajusta para 'http://api:5000' se correr em rede Docker/cluster
-  const baseUrl = 'http://localhost:5000';
-  //const baseUrl = __ENV.TARGET_URL || 'http://api:5000';
+  //const baseUrl = 'http://localhost:5000';
+  
+  const baseUrl = __ENV.TARGET_URL || 'http://api:5000';
   let userId;
   let movieId;
 
