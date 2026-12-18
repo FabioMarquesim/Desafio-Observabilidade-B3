@@ -29,7 +29,7 @@ import { check, sleep } from 'k6';
 
 export const options = {
   vus: 50, // 50 utilizadores virtuais simultâneos simulados
-  duration: '1m', // Duração total do teste
+  duration: '5m', // Duração total do teste
   // duration: '5m',
   thresholds: {
     // Exemplo: alerta se a taxa de erro (status != 200) passar de 30%
