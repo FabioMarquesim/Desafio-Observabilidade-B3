@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s # Coleta as métricas a cada 5 segundos 
+
+scrape_configs:
+  - job_name: "stream-auth-service"
+    metrics_path: "/metrics"
+    static_configs:
+      # Se o Prometheus rodar direto na máquina :
+      - targets: ["api:5000"]
+      # Nota: Se o Prometheus rodar em Docker e o Flask na máquina host, use:
+      # - targets: ["host.docker.internal:5000"]

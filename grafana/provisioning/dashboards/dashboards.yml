@@ -1,0 +1,10 @@
+apiVersion: 1 # conteirização
+providers: # conteirização
+  - name: "red-dashboards" # conteirização
+    orgId: 1 # conteirização
+    folder: "RED" # conteirização
+    type: file # conteirização
+    disableDeletion: false # conteirização
+    updateIntervalSeconds: 10 # conteirização
+    options: # conteirização
+      path: /var/lib/grafana/dashboards # conteirização

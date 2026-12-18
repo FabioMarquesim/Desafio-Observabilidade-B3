@@ -1,0 +1,66 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: stream_auth_api
+    environment:
+      - SERVER_REGION=sa-east-1
+      - DRM_SECRET=dev-secret-key
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/stream/authorize?user_id=usr_99823&movie_id=mov_dune_part2').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  prometheus: #Correção
+    image: quay.io/prometheus/prometheus:latest
+    #image: prom/prometheus:latest #Correção
+    container_name: stream_auth_prometheus #Correção
+    volumes: #Correção
+      - ./Prometheus.yml:/etc/prometheus/prometheus.yml:ro #Correção
+    ports: #Correção
+      - "9090:9090" #Correção
+    depends_on: #Correção
+      api: #Correção
+        condition: service_healthy #Correção
+
+  grafana: #Correção
+    image: grafana/grafana:latest #Correção
+    container_name: stream_auth_grafana #Correção
+    environment: #Correção
+      - GF_SECURITY_ADMIN_USER=admin #Correção
+      - GF_SECURITY_ADMIN_PASSWORD=admin #Correção
+    volumes: #Correção
+      - ./Dashboard_RED_Principal.json:/var/lib/grafana/dashboards/Dashboard_RED_Principal.json:ro #Correção
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro #Correção
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro #Correção
+    ports: #Correção
+      - "3000:3000" #Correção
+    depends_on: #Correção
+      - prometheus #Correção
+
+  k6-load-test:
+    image: grafana/k6:latest
+    volumes:
+      - ./load.js:/load.js
+    environment: #Correção
+      - TARGET_URL=http://api:5000 #Correção
+    command: run /load.js
+    depends_on:
+      api: #Correção
+        condition: service_healthy #Correção
+
+#  k6:
+#    image: grafana/k6:latest
+#    container_name: stream_auth_k6
+#    depends_on:
+#      api:
+#        condition: service_healthy
+#    volumes:
+#      - ./load.js:/scripts/load.js:ro
+#    environment:
+#     - TARGET_URL=http://api:5000
+#    command: ["run", "/scripts/load.js"]

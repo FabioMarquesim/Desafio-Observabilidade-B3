@@ -1,0 +1,9 @@
+apiVersion: 1 #Correção
+
+datasources: #Correção
+  - name: Prometheus #Correção
+    type: prometheus #Correção
+    access: proxy #Correção
+    url: http://stream_auth_prometheus:9090 #Correção
+    isDefault: true #Correção
+    editable: true #Correção
