@@ -4,7 +4,8 @@ import hmac
 import json
 import os
 import random
-from flask import Flask, jsonify, request
+#from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request # Prometheus
 import logging
 # Importação das bibliotecas de Trace e Span 
 from opentelemetry import trace
@@ -17,6 +18,8 @@ import time
 from opentelemetry import metrics
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import ConsoleMetricExporter, PeriodicExportingMetricReader
+from opentelemetry.exporter.prometheus import PrometheusMetricReader # Prometheus
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest # Prometheus
 
 
 
@@ -33,7 +36,8 @@ tracer = trace.get_tracer(__name__)
 
 ###########################################
 # Estabelecimento de Funções para as métricas
-metric_reader = PeriodicExportingMetricReader(ConsoleMetricExporter())
+# Antigo metric_reader = PeriodicExportingMetricReader(ConsoleMetricExporter())
+metric_reader = PrometheusMetricReader() # Prometheus
 meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
 metrics.set_meter_provider(meter_provider)
 
@@ -222,6 +226,13 @@ def _record_red_metrics(start_time: float, status_code: str, outcome: str, resol
         attrs["resolution"] = resolution #  Métricas RED
     red_requests_counter.add(1, attrs) #  Métricas RED
     red_duration_histogram.record(duration, attrs) #  Métricas RED
+
+@app.get("/metrics") # Prometheus
+def metrics_endpoint(): # Prometheus
+    return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST) # Prometheus
+
+
+
 
 @app.get("/stream/authorize")
 def authorize_stream():
