@@ -15,15 +15,43 @@ services:
       timeout: 3s
       retries: 5
 
+  prometheus: #Correção
+    image: prom/prometheus:latest #Correção
+    container_name: stream_auth_prometheus #Correção
+    volumes: #Correção
+      - ./Prometheus.yml:/etc/prometheus/prometheus.yml:ro #Correção
+    ports: #Correção
+      - "9090:9090" #Correção
+    depends_on: #Correção
+      api: #Correção
+        condition: service_healthy #Correção
+
+  grafana: #Correção
+    image: grafana/grafana:latest #Correção
+    container_name: stream_auth_grafana #Correção
+    environment: #Correção
+      - GF_SECURITY_ADMIN_USER=admin #Correção
+      - GF_SECURITY_ADMIN_PASSWORD=admin #Correção
+    volumes: #Correção
+      - ./Dashboard_RED_Principal.json:/var/lib/grafana/dashboards/Dashboard_RED_Principal.json:ro #Correção
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro #Correção
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro #Correção
+    ports: #Correção
+      - "3000:3000" #Correção
+    depends_on: #Correção
+      - prometheus #Correção
+
   k6-load-test:
     image: grafana/k6:latest
     volumes:
       - ./load.js:/load.js
+    environment: #Correção
+      - TARGET_URL=http://api:5000 #Correção
     command: run /load.js
     depends_on:
-      - api # Garante que a API inicie antes de receber o tráfego
-
-
+      api: #Correção
+        condition: service_healthy #Correção
+        
 #  k6:
 #    image: grafana/k6:latest
 #    container_name: stream_auth_k6

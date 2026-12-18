@@ -1,0 +1,7 @@
+apiVersion: 1 # conteirização
+datasources: # conteirização
+  - name: Prometheus # conteirização
+    type: prometheus # conteirização
+    access: proxy # conteirização
+    url: http://prometheus:9090 # conteirização
+    isDefault: true # conteirização
